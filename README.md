@@ -2,6 +2,8 @@
 
 ![WikiMonitor](captures/wikimonitor_0.png)
 
+[All screenshots](https://github.com/icaza/WikiMonitor/tree/master/captures)
+
 Real-time monitoring of Wikipedia and Wikimedia changes for Windows.
 
 Source stream: `https://stream.wikimedia.org/v2/stream/recentchange`
