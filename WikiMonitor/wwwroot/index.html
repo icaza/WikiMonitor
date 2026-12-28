@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WikiMonitor</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="charts.js" defer></script>
+  <script src="visuals.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button class="tab active" role="tab" data-view="overview">Overview</button>
+      <button class="tab" role="tab" data-view="live">Live feed</button>
+      <button class="tab" role="tab" data-view="visual">Visual lab</button>
+      <button class="tab" role="tab" data-view="rankings">Rankings</button>
+      <button class="tab" role="tab" data-view="alerts">Alerts <span id="alertBadge" class="badge" hidden>0</span></button>
+      <button class="tab" role="tab" data-view="logs">Log actions</button>
+    </nav>
+    <div class="top-right">
+      <span id="frozen" class="chip warn" hidden>❚❚ View frozen — still collecting</span>
+      <span id="scope" class="chip scope" title=""></span>
+    </div>
+  </header>
+
+  <section class="kpis" aria-label="Key figures">
+    <div class="kpi hero"><span class="label">Changes / second</span><span class="value" id="kRate">0.0</span><canvas id="spark" height="26"></canvas></div>
+    <div class="kpi"><span class="label">Changes in scope</span><span class="value" id="kEvents">0</span><span class="sub" id="kReceived">0 received</span></div>
+    <div class="kpi"><span class="label">Edits</span><span class="value" id="kEdits">0</span><span class="sub" id="kNew">0 new pages</span></div>
+    <div class="kpi"><span class="label">Bytes added</span><span class="value" id="kAdded">0</span><span class="sub" id="kRemoved">0 removed</span></div>
+    <div class="kpi"><span class="label">Unique pages</span><span class="value" id="kPages">0</span><span class="sub" id="kUsers">0 users</span></div>
+    <div class="kpi"><span class="label">Bot share</span><span class="value" id="kBots">0%</span><span class="sub" id="kTemp">0% temporary / IP</span></div>
+    <div class="kpi"><span class="label">Suspected reverts</span><span class="value" id="kReverts">0</span><span class="sub" id="kLog">0 log actions</span></div>
+    <div class="kpi"><span class="label">Alerts</span><span class="value" id="kAlerts">0</span><span class="sub" id="kHigh">0 high</span></div>
+  </section>
+
+  <main>
+    <!-- Overview -->
+    <section class="view active" id="view-overview">
+      <div class="grid">
+        <article class="card span8">
+          <header>
+            <h2>Throughput</h2>
+            <div class="segmented" id="range" role="group" aria-label="Time range">
+              <button data-range="1">1 min</button>
+              <button data-range="5" class="on">5 min</button>
+              <button data-range="15">15 min</button>
+              <button data-range="60">60 min</button>
+            </div>
+          </header>
+          <div class="legend" id="activityLegend"></div>
+          <canvas id="activity" height="210"></canvas>
+        </article>
+        <article class="card span4">
+          <header><h2>Who is editing</h2></header>
+          <div class="donut" id="actors"></div>
+        </article>
+        <article class="card span8">
+          <header><h2>Bytes added / removed</h2></header>
+          <div class="legend" id="bytesLegend"></div>
+          <canvas id="bytes" height="170"></canvas>
+        </article>
+        <article class="card span4">
+          <header><h2>Change types</h2></header>
+          <div class="donut" id="types"></div>
+        </article>
+        <article class="card span4">
+          <header><h2>Most active wikis</h2></header>
+          <div id="topWikis" class="bars"></div>
+        </article>
+        <article class="card span4">
+          <header><h2>Hot pages</h2></header>
+          <div id="hotPages" class="list"></div>
+        </article>
+        <article class="card span4">
+          <header><h2>Latest alerts</h2></header>
+          <div id="miniAlerts" class="list"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Live feed -->
+    <section class="view" id="view-live">
+      <div class="filters">
+        <input type="search" id="fSearch" placeholder="Search title, user, summary, wiki…" maxlength="100" aria-label="Search the feed">
+        <select id="fType" aria-label="Change type">
+          <option value="">All types</option><option value="Edit">Edits</option><option value="New">New pages</option>
+          <option value="Log">Log actions</option><option value="Categorize">Categorization</option>
+        </select>
+        <select id="fActor" aria-label="Actor">
+          <option value="">Everyone</option><option value="Human">Registered</option><option value="Bot">Bots</option>
+          <option value="Temporary">Temporary</option><option value="Anonymous">Anonymous IP</option>
+        </select>
+        <label><input type="checkbox" id="fRevert"> Reverts only</label>
+        <label><input type="checkbox" id="fWatched"> Watched only</label>
+        <label>Min |bytes| <input type="number" id="fDelta" min="0" step="100" value="0"></label>
+        <span class="muted" id="feedInfo"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="feed">
+          <thead><tr><th>Time</th><th>Wiki</th><th>Type</th><th>Page</th><th>User</th><th class="n">Bytes</th><th>Summary</th></tr></thead>
+          <tbody id="feedBody"></tbody>
+        </table>
+        <p class="empty" id="feedEmpty">Waiting for changes…</p>
+      </div>
+    </section>
+
+    <!-- Visual lab -->
+    <section class="view" id="view-visual">
+      <div class="filters">
+        <div class="segmented" id="visualTabs" role="group" aria-label="Visualization">
+          <button data-visual="river" class="on">Live river</button>
+          <button data-visual="network">Editor ↔ page network</button>
+          <button data-visual="heatmap">Heatmap</button>
+          <button data-visual="treemap">Treemap</button>
+          <button data-visual="flow">Flow diagram</button>
+        </div>
+        <span class="muted" id="visualHint"></span>
+      </div>
+      <article class="card stage">
+        <div class="legend" id="visualLegend"></div>
+        <canvas id="stageCanvas"></canvas>
+        <div id="stageSvg"></div>
+      </article>
+    </section>
+
+    <!-- Rankings -->
+    <section class="view" id="view-rankings">
+      <div class="grid">
+        <article class="card span6"><header><h2>Most changed pages</h2></header><div id="rPages"></div></article>
+        <article class="card span6"><header><h2>Contested pages (reverts)</h2></header><div id="rContested"></div></article>
+        <article class="card span6"><header><h2>Most distinct editors</h2></header><div id="rEditors"></div></article>
+        <article class="card span6"><header><h2>Biggest churn (bytes)</h2></header><div id="rChurn"></div></article>
+        <article class="card span6"><header><h2>Top users</h2></header><div id="rUsers"></div></article>
+        <article class="card span6"><header><h2>Top bots</h2></header><div id="rBots"></div></article>
+        <article class="card span4"><header><h2>Language editions</h2></header><div id="rLanguages" class="bars"></div></article>
+        <article class="card span4"><header><h2>Namespaces</h2></header><div id="rNamespaces" class="bars"></div></article>
+        <article class="card span4"><header><h2>Size of changes (bytes)</h2></header><div id="rHistogram" class="bars"></div></article>
+        <article class="card span12"><header><h2>Words in edit summaries (bots excluded)</h2></header><div id="rWords" class="cloud"></div></article>
+      </div>
+    </section>
+
+    <!-- Alerts -->
+    <section class="view" id="view-alerts">
+      <div class="filters">
+        <div class="segmented" id="severity" role="group" aria-label="Severity">
+          <button data-severity="" class="on">All</button>
+          <button data-severity="High">High</button>
+          <button data-severity="Medium">Medium</button>
+          <button data-severity="Low">Low</button>
+        </div>
+        <span class="muted">Automated heuristics: review before drawing conclusions.</span>
+      </div>
+      <article class="card"><div id="alertList" class="list tall"></div></article>
+    </section>
+
+    <!-- Log actions -->
+    <section class="view" id="view-logs">
+      <div class="grid">
+        <article class="card span4"><header><h2>Actions</h2></header><div id="logActions" class="bars"></div></article>
+        <article class="card span8"><header><h2>Recent log entries</h2></header><div id="logRecent" class="list tall"></div></article>
+      </div>
+    </section>
+  </main>
+
+  <aside id="drawer" class="drawer" aria-label="Change details" hidden>
+    <header>
+      <h2 id="dTitle"></h2>
+      <button id="dClose" class="icon" aria-label="Close details">✕</button>
+    </header>
+    <dl id="dMeta"></dl>
+    <div class="actions">
+      <button id="dDiff" class="primary">Show diff</button>
+      <button id="dOpenPage">Open page ↗</button>
+      <button id="dOpenDiff">Open diff ↗</button>
+      <button id="dOpenUser">Contributions ↗</button>
+      <button id="dWatchPage">★ Watch page</button>
+      <button id="dWatchUser">★ Watch user</button>
+    </div>
+    <div id="dDiffView" class="diff"></div>
+  </aside>
+
+  <div id="tooltip" role="tooltip" hidden></div>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
