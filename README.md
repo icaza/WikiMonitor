@@ -1,5 +1,7 @@
 # WikiMonitor
 
+![WikiMonitor](captures/wikimonitor_0.png)
+
 Real-time monitoring of Wikipedia and Wikimedia changes for Windows.
 
 Source stream: `https://stream.wikimedia.org/v2/stream/recentchange`
